@@ -5,22 +5,50 @@
 **Live Worker:** https://apiv2.areturns13.workers.dev
 **Health check:** https://apiv2.areturns13.workers.dev/health
 
+## Routes
+
+- `GET /` — service info and endpoint list
+- `GET /health` — `{ ok, status: "healthy", service, version, time }`
+- `GET /version` — service name and version (0.2.0)
+- `POST /chat` — Rowdy chat. Send `{"message":"hello"}` or `{"messages":[{"role":"user","content":"hello"}]}`.
+  Uses the `ROWDY_AI_API_KEY` / `OPENAI_API_KEY` Worker secret when set
+  (optional `ROWDY_AI_BASE_URL`, `ROWDY_AI_MODEL`); otherwise, and on
+  provider failure, it answers with built-in local Rowdy logic.
+  Response: `{ ok, reply, source: "provider" | "local" | "local-fallback" }`
+- `GET /cards` — full 52-card deck. Filters: `?suit=hearts&rank=ace&q=king&limit=5`
+- `GET /cards/:id` — one card, e.g. `/cards/ace-of-spades`
+
+All responses are JSON with CORS (`access-control-allow-origin: *`), so the
+Rowdy website and Card-a-Rowt can call the API from the browser.
+
 ## Layout
 
-- `cloudflare/worker.js` — the Worker (routes: `/`, `/health`, `/version`)
+- `cloudflare/worker.js` — the Worker (all routes above, exported for tests)
+- `test/worker.test.js` — route, cards, chat, provider-fallback and CORS tests
 - `wrangler.toml` — Wrangler configuration (Worker name `apiv2`)
 - `docs/api.md` — API documentation
+- `package.json` — `npm test`, `npm run dev`, `npm run deploy`
+
+## Test
+
+```sh
+npm test
+```
 
 ## Deploy
 
 ```sh
 npx wrangler deploy
+# optional provider key (never commit it):
+npx wrangler secret put ROWDY_AI_API_KEY
 ```
 
 Wrangler publishes the Worker to the `apiv2` workers.dev subdomain for the signed-in Cloudflare account. Verify with:
 
 ```sh
 curl https://apiv2.areturns13.workers.dev/health
+curl https://apiv2.areturns13.workers.dev/cards?suit=hearts
+curl -X POST https://apiv2.areturns13.workers.dev/chat -H 'content-type: application/json' -d '{"message":"hello"}'
 ```
 
 ## Rowdy ecosystem
