@@ -10,4 +10,10 @@ enabled = true
 
 [vars]
 SERVICE_NAME = "APIv2"
-SERVICE_VERSION = "0.1.0"
+SERVICE_VERSION = "2.1.0"
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+
+# Real general AI for palmAi chat: env.AI.run(...) in cloudflare/worker.js.
+# Synced with deployed https://apiv2.areturns13.workers.dev (v2.1.0).
+[ai]
+binding = "AI"
