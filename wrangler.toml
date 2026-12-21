@@ -1,0 +1,13 @@
+# APIv2 — Rowdy Cloudflare Worker
+# Owner: Jayden Imel <palmyflask@outlook.com>
+name = "apiv2"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-21"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[vars]
+SERVICE_NAME = "APIv2"
+SERVICE_VERSION = "0.1.0"
