@@ -1,0 +1,13 @@
+{
+  "name": "apiv2",
+  "version": "0.2.0",
+  "private": true,
+  "description": "APIv2 - the Rowdy Cloudflare Worker service by Jayden Imel.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  },
+  "engines": { "node": ">=18" }
+}
