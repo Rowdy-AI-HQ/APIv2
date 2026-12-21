@@ -1,0 +1,23 @@
+name: deploy
+# Manual deploy of the apiv2 Worker. Requires repo secrets:
+#   CLOUDFLARE_API_TOKEN  (Workers Scripts: Edit)
+#   CLOUDFLARE_ACCOUNT_ID (the areturns13 account)
+# Alternative: sign in at dash.cloudflare.com and run npx wrangler deploy.
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Verify health
+        run: curl --fail --retry 5 --retry-delay 5 https://apiv2.areturns13.workers.dev/health
