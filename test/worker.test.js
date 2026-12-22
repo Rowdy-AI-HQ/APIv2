@@ -97,7 +97,7 @@ test("image generation returns a labeled AI image via Workers AI", async () => {
   assert.equal(body.model, "rowdy-3.0");
   assert.equal(body.baseModel, "@cf/black-forest-labs/flux-1-schnell");
   assert.equal(seen.opts.prompt, "a red card castle"); assert.equal(seen.opts.steps, 8);
-  assert.match(body.image, /^data:image/jpeg;base64,/);
+  assert.ok(body.image.startsWith("data:image/jpeg;base64,"));
 });
 
 test("image without AI binding is honest error, never a fake image", async () => {
