@@ -1,3 +1,4 @@
+import { shellGateway } from './shell-gateway.js';
 // Rowdy APIv2 - Cloudflare Worker. Owner: Jayden Imel.
 // https://apiv2.areturns13.workers.dev
 // POST /chat {message, model?} - Rowdy tiers rowdy-1.0..rowdy-3.0 (3.0 highest/best, default).
@@ -266,6 +267,7 @@ export default {
       if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed', hint: 'POST {"message":"What is an iPhone?","model":"rowdy-3.0"}' }, 405);
       return chat(request, env || {});
     }
+    if (path === '/shell' || path === '/shell/health') return shellGateway(request, env || {}, json);
     return json({ ok: false, error: 'not_found', path }, 404);
   },
 };
