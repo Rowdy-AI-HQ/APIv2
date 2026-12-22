@@ -4,15 +4,15 @@ import worker, { buildDeck, filterCards, rulesReply } from "../cloudflare/worker
 const req = (path, init) => new Request("https://apiv2.areturns13.workers.dev" + path, init);
 const post = (message) => req("/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });
 
-test("health and version match deployed v2.1.0", async () => {
+test("health and version match deployed v2.2.0", async () => {
   const health = await worker.fetch(req("/health"), {});
   assert.equal(health.status, 200);
   const body = await health.json();
   assert.equal(body.ok, true); assert.equal(body.status, "healthy");
-  assert.equal(body.service, "Rowdy APIv2"); assert.equal(body.version, "2.1.0");
+  assert.equal(body.service, "Rowdy APIv2"); assert.equal(body.version, "2.2.0");
   assert.equal(body.aiBinding, false);
   const version = await (await worker.fetch(req("/version"), {})).json();
-  assert.equal(version.version, "2.1.0");
+  assert.equal(version.version, "2.2.0");
 });
 
 test("root lists routes", async () => {
@@ -45,7 +45,7 @@ test("chat uses Workers AI binding when present", async () => {
     return { response: "An iPhone is a smartphone by Apple." };
   } } };
   const body = await (await worker.fetch(post("What is an iPhone?"), env)).json();
-  assert.equal(body.ai, true); assert.equal(body.model, "test-model");
+  assert.equal(body.ai, true); assert.equal(body.model, "rowdy-3.0"); assert.equal(body.baseModel, "test-model"); assert.equal(body.temperature, 0.65); assert.equal(body.maxTokens, 1024);
   assert.match(body.reply, /smartphone/);
 });
 
@@ -59,4 +59,52 @@ test("CORS preflight works", async () => {
   const pre = await worker.fetch(req("/chat", { method: "OPTIONS" }), {});
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get("access-control-allow-origin"), "*");
+});
+
+test("models endpoint lists five tiers, rowdy-3.0 default", async () => {
+  const body = await (await worker.fetch(req("/models"), {})).json();
+  assert.equal(body.defaultModel, "rowdy-3.0");
+  assert.deepEqual(body.models.map(m => m.id), ["rowdy-1.0","rowdy-1.5","rowdy-2.0","rowdy-2.5","rowdy-3.0"]);
+  assert.equal(body.models.at(-1).default, true);
+  assert.match(body.note, /same base Workers AI/);
+});
+
+test("each Rowdy model chat applies its system/temperature/max tokens", async () => {
+  const expected = { "rowdy-1.0":[0.2,256], "rowdy-1.5":[0.4,384], "rowdy-2.0":[0.6,512], "rowdy-2.5":[0.75,768], "rowdy-3.0":[0.65,1024] };
+  const systems = new Set();
+  for (const [model, [temperature, maxTokens]] of Object.entries(expected)) {
+    let seen;
+    const env = { AI_MODEL: "base-model", AI: { run: async (base, opts) => { seen = { base, opts }; return { response: "ok from " + model }; } } };
+    const res = await worker.fetch(req("/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: "hello", model }) }), env);
+    const body = await res.json();
+    assert.equal(body.model, model); assert.equal(body.baseModel, "base-model");
+    assert.equal(body.temperature, temperature); assert.equal(body.maxTokens, maxTokens);
+    assert.equal(seen.opts.temperature, temperature); assert.equal(seen.opts.max_tokens, maxTokens);
+    systems.add(seen.opts.messages[0].content);
+  }
+  assert.equal(systems.size, 5);
+  const bad = await worker.fetch(req("/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: "hi", model: "rowdy-9.9" }) }), {});
+  assert.equal(bad.status, 400);
+});
+
+test("image generation returns a labeled AI image via Workers AI", async () => {
+  let seen;
+  const env = { AI: { run: async (base, opts) => { seen = { base, opts }; return { image: "aGVsbG8=" }; } } };
+  const res = await worker.fetch(req("/image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a red card castle", model: "rowdy-3.0" }) }), env);
+  const body = await res.json();
+  assert.equal(res.status, 200); assert.equal(body.ai, true);
+  assert.equal(body.label, "AI-generated image");
+  assert.equal(body.model, "rowdy-3.0");
+  assert.equal(body.baseModel, "@cf/black-forest-labs/flux-1-schnell");
+  assert.equal(seen.opts.prompt, "a red card castle"); assert.equal(seen.opts.steps, 8);
+  assert.match(body.image, /^data:image/jpeg;base64,/);
+});
+
+test("image without AI binding is honest error, never a fake image", async () => {
+  const res = await worker.fetch(req("/image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a castle" }) }), {});
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.equal(body.ai, false); assert.equal(body.image, undefined);
+  const empty = await worker.fetch(req("/image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}) }), {});
+  assert.equal(empty.status, 400);
 });
